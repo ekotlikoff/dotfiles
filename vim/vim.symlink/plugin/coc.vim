@@ -35,7 +35,7 @@ nmap <silent> ]g <Plug>(coc-diagnostic-next)
 " Highlight the symbol and its references when holding the cursor.
 autocmd CursorHold * silent call CocActionAsync('highlight')
 
-if ($DOT_TYPE == 'corp')
+if $DOT_TYPE ==# 'corp' && filereadable(expand('$CORPDOT/vim/config.vim'))
   source $CORPDOT/vim/config.vim
 else
   let g:coc_user_config = {
@@ -49,14 +49,9 @@ else
       \   "rust",
       \   "yaml"
       \ ],
-      \ "go.goplsEnv": {
-      \   "GOOS": "js",
-      \   "GOARCH": "wasm"
-      \ },
       \ "go.goplsOptions": {
       \   "completeUnimported": v:true
       \ },
-      \ "java.home": "/usr/local/opt/openjdk",
       \ "java.format.enabled": v:true
       \}
 endif
