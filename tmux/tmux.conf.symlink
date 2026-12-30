@@ -4,6 +4,9 @@ unbind-key C-b
 # For repeatable bindings you must press it again in 350 millis
 set-option -g repeat-time 350
 
+# Propagate terminal focus events so Vim FocusGained triggers across tmux
+set -g focus-events on
+
 # Set zsh has the default tmux shell
 set -g default-shell /bin/zsh
 
