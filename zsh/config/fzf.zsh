@@ -68,6 +68,10 @@ fi
 
 # CTRL-F - Paste the selected file path(s) into the command line
 __fsel() {
+  if [[ -n "${FZF_BLOCKED_DIRS_REGEX:-}" && "$PWD" =~ $FZF_BLOCKED_DIRS_REGEX ]]; then
+    print -u2 "fzf: disabled at large root ($PWD); cd into a subdirectory first"
+    return 1
+  fi
   local cmd="${FZF_CTRL_T_COMMAND:-"command find -L . -mindepth 1 \\( -path '*/\\.*' -o -fstype 'sysfs' -o -fstype 'devfs' -o -fstype 'devtmpfs' -o -fstype 'proc' \\) -prune \
     -o -type f -print \
     -o -type d -print \

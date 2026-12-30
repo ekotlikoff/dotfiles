@@ -27,12 +27,15 @@ if [[ "$DOT_TYPE" == "corp" && -d "$CORPDOT" ]]; then
   corp_config_files=(${corp_config_files:#*/plugin/*})
 fi
 
-# load all path files first (including corpdotfiles) before compinit
-for file in ${(M)config_files:#*/path.zsh} ${(M)corp_config_files:#*/path.zsh}
+# 1. Load path and fpath files first (before compinit)
+for file in \
+  ${(M)config_files:#*/path.zsh} ${(M)corp_config_files:#*/path.zsh} \
+  ${(M)config_files:#*/fpath.zsh} ${(M)corp_config_files:#*/fpath.zsh}
 do
   source $file
 done
 
+# 2. Initialize completions (cached for 24h)
 autoload -Uz compinit
 () {
   setopt local_options extended_glob
@@ -43,8 +46,10 @@ autoload -Uz compinit
   fi
 }
 
-# load everything but the path and completion files
-for file in ${${config_files:#*/path.zsh}:#*/completion.zsh} ${${corp_config_files:#*/path.zsh}:#*/completion.zsh}
+# 3. Load general config files (excluding path, fpath, completion, and syntax highlighting)
+for file in \
+  ${${${${config_files:#*/path.zsh}:#*/fpath.zsh}:#*/completion.zsh}:#*/zsh-syntax-highlighting.zsh} \
+  ${${${${corp_config_files:#*/path.zsh}:#*/fpath.zsh}:#*/completion.zsh}:#*/zsh-syntax-highlighting.zsh}
 do
   source $file
 done
@@ -52,7 +57,14 @@ done
 # unset ^[/ (after compinit sets it) to allow for quickly using ^[ to exit insert mode and / to reverse history search
 bindkey -M viins -r "^[/"
 
+# 4. Load completion files
 for file in ${(M)config_files:#*/completion.zsh} ${(M)corp_config_files:#*/completion.zsh}
+do
+  source $file
+done
+
+# 5. Load zsh-syntax-highlighting strictly last (must run after all zle/bindkey setup)
+for file in ${(M)config_files:#*/zsh-syntax-highlighting.zsh}
 do
   source $file
 done
