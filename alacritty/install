@@ -1,5 +1,13 @@
 #!/bin/sh
+set -eu
 
-if [ "$(uname -s)" == "Darwin" ] && [ "$DOT_TYPE" == 'full' ]; then
-  command -v alacritty >/dev/null 2>&1 || { echo '  installing Alacritty'; eval $package_manager alacritty; }
+if [ "${DOT_TYPE:-}" = "full" ]; then
+  if [ "$(uname -s)" = "Darwin" ]; then
+    if ! command -v alacritty >/dev/null 2>&1 && [ ! -d "/Applications/Alacritty.app" ]; then
+      echo '  installing Alacritty'
+      eval "$package_manager alacritty"
+    fi
+  else
+    command -v alacritty >/dev/null 2>&1 || { echo '  installing Alacritty'; eval "$package_manager alacritty"; }
+  fi
 fi

@@ -1,74 +1,123 @@
-#!/bin/bash
+#!/usr/bin/env bash
 #
-# dot sets up dotfile symlinks, configures various things, and installs dependencies
-
-cd "$(dirname "$0")/.."
-export DOT=$HOME/.dotfiles
-export CORPDOT=$HOME/.corpdotfiles
-
-dotenv="$DOT/.dotenv"
-set -a
-source "$dotenv" 2>/dev/null
-set +a
+# dot sets up dotfile symlinks, configures various things, and installs dependencies.
+#
+# Usage: dot [--update-submodules] [--skip-existing]
 
 set -e
 
+UPDATE_SUBMODULES=false
+SKIP_EXISTING=false
+
+for arg in "$@"; do
+  case "$arg" in
+    --update-submodules)
+      UPDATE_SUBMODULES=true
+      ;;
+    --skip-existing)
+      SKIP_EXISTING=true
+      ;;
+    -h|--help)
+      echo "Usage: $(basename "$0") [--update-submodules] [--skip-existing]"
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: $arg" >&2
+      echo "Usage: $(basename "$0") [--update-submodules] [--skip-existing]" >&2
+      exit 1
+      ;;
+  esac
+done
+
+cd "$(dirname "$0")/.."
+export DOT="$(pwd -P)"
+export CORPDOT="${CORPDOT:-$HOME/.corpdotfiles}"
+
+dotenv="$DOT/.dotenv"
+if [ -f "$dotenv" ]; then
+  set -a
+  # shellcheck disable=SC1090
+  source "$dotenv"
+  set +a
+fi
+
 info () {
-  printf "\r  [ \033[00;34m..\033[0m ] $1\n"
+  printf "\r  [ \033[00;34m..\033[0m ] %s\n" "$1"
 }
 
 user () {
-  printf "\r  [ \033[0;33m??\033[0m ] $1\n"
+  printf "\r  [ \033[0;33m??\033[0m ] %s\n" "$1"
 }
 
 success () {
-  printf "\r\033[2K  [ \033[00;32mOK\033[0m ] $1\n"
+  printf "\r\033[2K  [ \033[00;32mOK\033[0m ] %s\n" "$1"
 }
 
 fail () {
-  printf "\r\033[2K  [\033[0;31mFAIL\033[0m] $1\n"
+  printf "\r\033[2K  [\033[0;31mFAIL\033[0m] %s\n" "$1"
   echo ''
-  exit
+  exit 1
+}
+
+is_valid_dot_type() {
+  case "${1:-}" in
+    corp|minimal|full) return 0 ;;
+    *) return 1 ;;
+  esac
 }
 
 set_dot_type() {
-  if [ -z "$DOT_TYPE" ]; then
+  while ! is_valid_dot_type "${DOT_TYPE:-}"; do
+    if [ -n "${DOT_TYPE:-}" ]; then
+      info "invalid DOT_TYPE '$DOT_TYPE'; expected corp, minimal, or full"
+    fi
     user ' - What dot type would you like? "corp", "minimal" or "full"?'
-    read -e DOT_TYPE
-    export DOT_TYPE
-    echo "DOT_TYPE='$DOT_TYPE'" >> "$dotenv"
+    read -r DOT_TYPE
+  done
+  export DOT_TYPE
+
+  if ! [ -f "$dotenv" ] || ! grep -Fqx "DOT_TYPE='$DOT_TYPE'" "$dotenv"; then
+    tmp="$(mktemp)"
+    if [ -f "$dotenv" ]; then
+      grep -Ev '^DOT_TYPE=' "$dotenv" > "$tmp" || true
+    fi
+    printf "DOT_TYPE='%s'\n" "$DOT_TYPE" >> "$tmp"
+    mv "$tmp" "$dotenv"
   fi
 }
 
 identify_package_manager() {
-  if [ "$(uname -s)" == "Darwin" ]; then
+  if [ "$(uname -s)" = "Darwin" ]; then
     export package_manager="brew install"
   else
-    export package_manager="sudo apt install"
+    export package_manager="sudo apt install -y"
   fi
 }
 
 setup_gitconfig () {
-  if ! [ -f git/gitconfig.local.symlink ]
+  if ! [ -f "$DOT/git/gitconfig.local.symlink" ]
   then
     info 'setup gitconfig'
 
     git_credential='cache'
-    if [ "$(uname -s)" == "Darwin" ]; then
+    if [ "$(uname -s)" = "Darwin" ]; then
       git_credential='osxkeychain'
     fi
 
     user ' - What is your github author name?'
-    read -e git_authorname
+    read -r git_authorname
     user ' - What is your github author email?'
-    read -e git_authoremail
+    read -r git_authoremail
 
-    sed -e "s/AUTHORNAME/$git_authorname/g" -e "s/AUTHOREMAIL/$git_authoremail/g" -e "s/GIT_CREDENTIAL_HELPER/$git_credential/g" git/gitconfig.local.symlink.example > git/gitconfig.local.symlink
+    sed \
+      -e "s|AUTHORNAME|$git_authorname|g" \
+      -e "s|AUTHOREMAIL|$git_authoremail|g" \
+      -e "s|GIT_CREDENTIAL_HELPER|$git_credential|g" \
+      "$DOT/git/gitconfig.local.symlink.example" > "$DOT/git/gitconfig.local.symlink"
 
     success 'gitconfig'
   fi
 }
-
 
 link_file () {
   local src=$1 dst=$2
@@ -76,103 +125,131 @@ link_file () {
   local overwrite= backup= skip=
   local action=
 
-  if [ -f "$dst" -o -d "$dst" -o -L "$dst" ]
+  if [ -e "$dst" ] || [ -L "$dst" ]
   then
+    local currentSrc
+    currentSrc="$(readlink "$dst" 2>/dev/null || true)"
 
-    if [ "$overwrite_all" == "false" ] && [ "$backup_all" == "false" ] && [ "$skip_all" == "false" ]
+    if [ "$currentSrc" = "$src" ]
     then
-
-      local currentSrc="$(readlink $dst)"
-
-      if [ "$currentSrc" == "$src" ]
-      then
-
-        skip=true;
-
-      else
-
-        user "File already exists: $dst ($(basename "$src")), what do you want to do?\n\
+      skip=true
+    elif [ "$overwrite_all" = "false" ] && [ "$backup_all" = "false" ] && [ "$skip_all" = "false" ]
+    then
+      user "File already exists: $dst ($(basename "$src")), what do you want to do?
         [s]kip, [S]kip all, [o]verwrite, [O]verwrite all, [b]ackup, [B]ackup all?"
-        read -n 1 action
+      read -r -n 1 action
+      echo ''
 
-        case "$action" in
-          o )
-            overwrite=true;;
-          O )
-            overwrite_all=true;;
-          b )
-            backup=true;;
-          B )
-            backup_all=true;;
-          s )
-            skip=true;;
-          S )
-            skip_all=true;;
-          * )
-            ;;
-        esac
-
-      fi
-
+      case "$action" in
+        o )
+          overwrite=true;;
+        O )
+          overwrite_all=true;;
+        b )
+          backup=true;;
+        B )
+          backup_all=true;;
+        s )
+          skip=true;;
+        S )
+          skip_all=true;;
+        * )
+          skip=true;;
+      esac
     fi
 
     overwrite=${overwrite:-$overwrite_all}
     backup=${backup:-$backup_all}
     skip=${skip:-$skip_all}
 
-    if [ "$overwrite" == "true" ]
+    if [ "$overwrite" = "true" ]
     then
       rm -rf "$dst"
       success "removed $dst"
     fi
 
-    if [ "$backup" == "true" ]
+    if [ "$backup" = "true" ]
     then
-      mv "$dst" "${dst}.backup"
-      success "moved $dst to ${dst}.backup"
+      local backup_dst="${dst}.backup"
+      if [ -e "$backup_dst" ] || [ -L "$backup_dst" ]; then
+        backup_dst="${dst}.backup.$(date +%Y%m%d%H%M%S)"
+      fi
+      mv "$dst" "$backup_dst"
+      success "moved $dst to $backup_dst"
     fi
 
-    if [ "$skip" == "true" ]
+    if [ "$skip" = "true" ]
     then
       success "skipped $src"
     fi
   fi
 
-  if [ "$skip" != "true" ]  # "false" or empty
+  if [ "$skip" != "true" ]
   then
-    ln -s "$1" "$2"
-    success "linked $1 to $2"
+    ln -s "$src" "$dst"
+    success "linked $src to $dst"
+  fi
+}
+
+link_symlinks_in () {
+  local root=$1
+  local src dst
+  while IFS= read -r -u 3 src; do
+    [ -n "$src" ] || continue
+    dst="$HOME/.$(basename "${src%.*}")"
+    link_file "$src" "$dst"
+  done 3< <(find -H "$root" -maxdepth 2 -name '*.symlink' -not -path '*/.git*' | sort)
+}
+
+init_submodules () {
+  if [ -d "$DOT/.git" ] || [ -f "$DOT/.git" ]; then
+    if git -C "$DOT" submodule status --recursive 2>/dev/null | grep -q '^-'; then
+      info 'initting submodules'
+      git -C "$DOT" submodule --quiet update --init --recursive \
+        || info 'warning: submodule init failed (offline or no GitHub access); continuing'
+    fi
+    if [ "$UPDATE_SUBMODULES" = "true" ]; then
+      info 'updating submodules'
+      git -C "$DOT" submodule --quiet update --remote --merge
+    fi
   fi
 }
 
 install_dotfiles () {
-  info 'initting submodules'
-  git submodule --quiet update --init --recursive
+  init_submodules
 
   info 'installing dotfiles'
 
-  local overwrite_all=false backup_all=false skip_all=false
+  local overwrite_all=false backup_all=false skip_all="$SKIP_EXISTING"
 
-  for src in $(find -H "$DOT" -maxdepth 2 -name '*.symlink' -not -path '*.git*')
-  do
-    dst="$HOME/.$(basename "${src%.*}")"
-    link_file "$src" "$dst"
-  done
-  if [ "$DOT_TYPE" == 'corp' ]; then
-    for src in $(find -H "$CORPDOT" -maxdepth 2 -name '*.symlink' -not -path '*.git*')
-    do
-      dst="$HOME/.$(basename "${src%.*}")"
-      link_file "$src" "$dst"
-    done
+  link_symlinks_in "$DOT"
+
+  if [ "$DOT_TYPE" = "corp" ]; then
+    if [ -d "$CORPDOT" ]; then
+      link_symlinks_in "$CORPDOT"
+    else
+      info "warning: $CORPDOT not found; skipping corp symlinks (clone ~/.corpdotfiles and re-run dot)"
+    fi
   fi
 }
 
 setup_macos() {
-  [ "$(uname -s)" == "Darwin" ] || return 0
+  [ "$(uname -s)" = "Darwin" ] || return 0
   info "setting macOS defaults"
-  $DOT/macos/setdefaults
+  "$DOT/macos/setdefaults"
   info "installing software for macOS"
-  $DOT/macos/install 2>&1
+  "$DOT/macos/install" 2>&1
+}
+
+run_installers() {
+  info "running installers"
+  local installer
+  for installer in "$DOT"/*/install; do
+    [ -f "$installer" ] || continue
+    [ "$installer" = "$DOT/macos/install" ] && continue
+    echo "  > running $installer"
+    "$installer"
+  done
 }
 
 set_dot_type
@@ -180,15 +257,6 @@ identify_package_manager
 setup_gitconfig
 install_dotfiles
 setup_macos
-
-info "updating submodules"
-git submodule --quiet update --remote --merge
-
-info "running installers"
-# find the installers and run them
-find $DOT -type f -maxdepth 2 -name install -not -path "./macos/*" -exec zsh -c '
-  echo "  > running $1"
-  "${1}"
-' zsh {} \;
+run_installers
 
 success 'Done!'

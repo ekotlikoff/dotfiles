@@ -1,16 +1,21 @@
-#!/bin/bash
+#!/bin/sh
+set -eu
 
-if [ "$DOT_TYPE" == "full" ]; then
-  declare -a tools=('tldr' 'glow' 'fzf' 'ripgrep' 'alacritty')
-  declare -a cmds=('tldr' 'glow' 'fzf' 'rg' 'alacritty')
+ensure_tool() {
+  tool=$1
+  cmd=$2
+  if ! command -v "$cmd" >/dev/null 2>&1; then
+    echo "  installing $tool"
+    eval "$package_manager $tool"
+  fi
+}
+
+if [ "${DOT_TYPE:-}" = "full" ]; then
+  ensure_tool tldr tldr
+  ensure_tool glow glow
+  ensure_tool fzf fzf
+  ensure_tool ripgrep rg
 else
   command -v fzf >/dev/null 2>&1 || { echo '  Please install fzf manually before continuing'; exit 1; }
   command -v rg >/dev/null 2>&1 || { echo '  Please install rg manually before continuing'; exit 1; }
 fi
-
-arraylength=${#tools[@]}
-for (( i = 0; i < $arraylength; i++ )) do
-  tool="${tools[i]}"
-  cmd="${cmds[i]}"
-  command -v "$cmd" >/dev/null 2>&1 || { echo "  installing $tool"; eval $package_manager "$tool"; }
-done
