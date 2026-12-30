@@ -241,15 +241,23 @@ setup_macos() {
   "$DOT/macos/install" 2>&1
 }
 
-run_installers() {
-  info "running installers"
+run_installers_in() {
+  local root=$1
   local installer
-  for installer in "$DOT"/*/install; do
+  for installer in "$root"/*/install; do
     [ -f "$installer" ] || continue
     [ "$installer" = "$DOT/macos/install" ] && continue
     echo "  > running $installer"
     "$installer"
   done
+}
+
+run_installers() {
+  info "running installers"
+  run_installers_in "$DOT"
+  if [ "$DOT_TYPE" = "corp" ] && [ -d "$CORPDOT" ]; then
+    run_installers_in "$CORPDOT"
+  fi
 }
 
 set_dot_type

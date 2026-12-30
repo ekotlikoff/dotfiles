@@ -56,7 +56,7 @@ args = ["-e", "set volume output volume ((output volume of (get volume settings)
 program = "osascript"
 
 [general]
-import = ["/Users/ekotlikoff/$DOT/alacritty/color.yml"]
+import = ["~/.dotfiles/alacritty/color.toml"]
 
 [terminal]
 

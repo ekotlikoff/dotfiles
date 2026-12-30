@@ -111,7 +111,7 @@ defaults write com.apple.WindowManager EnableStandardClickToShowDesktop -int 0
 # Set shortcut keys. The services (openalacritty etc) are defined in "$DOT/macos/*.workflow"
 # App shortcut keys (ctrl + shift + mostly left hand, right hand for apps with no mouse)
 defaults write pbs NSServicesStatus -dict-add '"(null) - openalacritty - runWorkflowAsService"' '{key_equivalent = "^$j";}'
-defaults write pbs NSServicesStatus -dict-add '"(null) - openchrome - runWorkflowAsService"' '{key_equivalent = "^$Space";}'
+defaults write pbs NSServicesStatus -dict-add '"(null) - openchrome - runWorkflowAsService"' '{key_equivalent = "^$\U0020";}'
 defaults write pbs NSServicesStatus -dict-add '"(null) - openchat - runWorkflowAsService"' '{key_equivalent = "^$z";}'
 defaults write pbs NSServicesStatus -dict-add '"(null) - opengmail - runWorkflowAsService"' '{key_equivalent = "^$x";}'
 defaults write pbs NSServicesStatus -dict-add '"(null) - opencal - runWorkflowAsService"' '{key_equivalent = "^$c";}'
@@ -129,6 +129,10 @@ defaults write -g NSAutomaticPeriodSubstitutionEnabled -bool false
 # Disable shortcut (double-fn) for enabling dictation
 # https://apple.stackexchange.com/questions/365048/disable-dictation-from-command-line
 defaults write com.apple.HIToolbox AppleDictationAutoEnable -int 0
+
+# Disable Input Sources shortcuts (Ctrl+Space / Ctrl+Shift+Space) so Ctrl+Shift+Space opens Chrome
+defaults write com.apple.symbolichotkeys.plist AppleSymbolicHotKeys -dict-add 60 "<dict><key>enabled</key><false/></dict>"
+defaults write com.apple.symbolichotkeys.plist AppleSymbolicHotKeys -dict-add 61 "<dict><key>enabled</key><false/></dict>"
 
 # Move Spotlight from Command + Space to Option + Space
 # https://superuser.com/questions/1211108/remove-osx-spotlight-keyboard-shortcut-from-command-line
@@ -564,6 +568,9 @@ for app in "Activity Monitor" \
   "iCal"; do
   killall "${app}" &> /dev/null || :
 done
+
+# Apply symbolic hotkey changes immediately without requiring logout/reboot
+warn_fail /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
 
 echo "$newChecksum" > "$setDefaultsHashFile"
 echo "  finished setting defaults, these changes require a restart to take effect"
