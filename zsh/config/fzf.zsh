@@ -18,6 +18,11 @@ if ! command -v fzf >/dev/null 2>&1; then
   return
 fi
 
+if command -v rg >/dev/null 2>&1; then
+  export FZF_DEFAULT_COMMAND='rg --files --hidden --glob "!.git"'
+  export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
+fi
+
 # Auto-completion
 # ---------------
 [[ $- == *i* && -n "$_fzf_prefix" ]] && source "${_fzf_prefix}/shell/completion.zsh" 2> /dev/null
@@ -120,6 +125,8 @@ fzf-history-widget() {
 }
 zle     -N            fzf-history-widget
 bindkey -M vicmd '/'  fzf-history-widget
+bindkey -M viins '^R' fzf-history-widget
+bindkey -M emacs '^R' fzf-history-widget
 
 # CTRL-G - Search for file based on contents with ripgrep, open selected file in vim
 bindkey -M emacs -s '^G' "$DOT/bin/rgfzf^M"

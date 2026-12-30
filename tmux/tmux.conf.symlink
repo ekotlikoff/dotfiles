@@ -7,6 +7,12 @@ set-option -g repeat-time 350
 # Propagate terminal focus events so Vim FocusGained triggers across tmux
 set -g focus-events on
 
+# Deeper scrollback, 1-based indexing (matches 1..9 keyboard order), auto-renumber windows
+set -g history-limit 50000
+set -g base-index 1
+setw -g pane-base-index 1
+set -g renumber-windows on
+
 # Set zsh has the default tmux shell
 set -g default-shell /bin/zsh
 

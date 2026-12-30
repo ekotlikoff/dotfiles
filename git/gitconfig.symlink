@@ -23,8 +23,14 @@
         keepBackup = false
 [difftool]
         prompt = false
+[diff]
+        algorithm = histogram
+[rerere]
+        enabled = true
 [help]
         autocorrect = 1
+[pull]
+        ff = only
 [push]
         # See `git help config` (search for push.default)
         # for more information on different options of the below setting.
