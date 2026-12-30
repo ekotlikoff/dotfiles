@@ -1,0 +1,46 @@
+#!/bin/sh
+#
+# Configures ~/.ssh/config.d/, ~/.ssh/cm/, and links SSH client drop-in configs on macOS.
+
+set -eu
+
+DOT="${DOT:-$HOME/.dotfiles}"
+CORPDOT="${CORPDOT:-$HOME/.corpdotfiles}"
+
+mkdir -p "$HOME/.ssh/config.d" "$HOME/.ssh/cm"
+chmod 700 "$HOME/.ssh" "$HOME/.ssh/config.d" "$HOME/.ssh/cm"
+
+# Ensure ~/.ssh/config includes ~/.ssh/config.d/*.conf at the top (before any Host block),
+# without duplicating relative forms (`Include config.d/*.conf`) or clobbering symlinks.
+ssh_config="$HOME/.ssh/config"
+include_line='Include ~/.ssh/config.d/*.conf'
+if [ ! -e "$ssh_config" ]; then
+  printf '%s\n' "$include_line" > "$ssh_config"
+  chmod 600 "$ssh_config"
+elif ! grep -Eq '^[[:space:]]*Include[[:space:]]+(~/\.ssh/)?config\.d/\*\.conf[[:space:]]*$' "$ssh_config"; then
+  tmp="$(mktemp)"
+  {
+    printf '%s\n\n' "$include_line"
+    cat "$ssh_config"
+  } > "$tmp"
+  cat "$tmp" > "$ssh_config"
+  rm -f "$tmp"
+  chmod 600 "$ssh_config"
+fi
+
+link_conf_dir() {
+  dir="$1"
+  [ -d "$dir" ] || return 0
+  for src in "$dir"/*.conf; do
+    [ -e "$src" ] || continue
+    ln -sfn "$src" "$HOME/.ssh/config.d/$(basename "$src")"
+  done
+}
+
+# Only install client-side RemoteForward drop-ins on macOS (local workstation).
+if [ "$(uname -s)" = "Darwin" ]; then
+  link_conf_dir "$DOT/ssh/config.d"
+  if [ "${DOT_TYPE:-}" = "corp" ]; then
+    link_conf_dir "$CORPDOT/ssh/config.d"
+  fi
+fi

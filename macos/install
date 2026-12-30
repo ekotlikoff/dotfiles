@@ -4,6 +4,8 @@
 
 set -e
 
+DOT="${DOT:-$HOME/.dotfiles}"
+
 
 link_file () {
   local src=$1 dst=$2
@@ -11,12 +13,31 @@ link_file () {
   ln -s "$src" "$dst"
 }
 
-mkdir -p "$HOME/Library/Services"
+mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Services" "$HOME/.ssh"
+chmod 700 "$HOME/.ssh"
 
 # Remap keys as per https://rakhesh.com/mac/using-hidutil-to-map-macos-keyboard-keys/
 # This adds a launch agent which runs at login time, updating the following key mappings:
 # - Turn off caps lock
 link_file "$DOT/macos/local.keymap.plist" "$HOME/Library/LaunchAgents/local.keymap.plist"
+
+# Install launchd Unix-socket agents for remote SSH pbcopy/pbpaste forwarding.
+uid="$(id -u)"
+uid_hex="$(printf '0x%x' "$uid")"
+for name in pbcopy pbpaste; do
+  plist="$HOME/Library/LaunchAgents/local.${name}.plist"
+  sed -e "s|__HOME__|$HOME|g" -e "s|__UID_HEX__|$uid_hex|g" \
+    "$DOT/macos/local.${name}.plist.template" > "$plist"
+  launchctl bootout "gui/$uid/com.local.$name" 2>/dev/null || true
+  rm -f "$HOME/.ssh/${name}.sock"
+  if ! launchctl bootstrap "gui/$uid" "$plist" 2>/dev/null; then
+    sleep 1
+    if ! launchctl bootstrap "gui/$uid" "$plist"; then
+      echo "  WARNING: failed to bootstrap com.local.$name (must run in a logged-in macOS GUI session)" >&2
+    fi
+  fi
+done
+
 # This adds the MacOS automator services that open specific apps, we bind these to keyboard
 # shortcuts in "$DOT/macos/setdefaults"
 for file in $DOT/macos/*.workflow; do

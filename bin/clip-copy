@@ -1,0 +1,80 @@
+#!/bin/sh
+# Copy stdin to the system clipboard.
+# macOS: native /usr/bin/pbcopy.
+# Linux: routes to SSH-forwarded macOS socket when active client is SSH,
+#        or local GUI clipboard (wl-copy / xclip) when in a local desktop/CRD session.
+
+set -eu
+
+if [ "$(uname -s)" = "Darwin" ]; then
+  exec /usr/bin/pbcopy
+fi
+
+is_ssh_session() {
+  if [ -n "${TMUX:-}" ] && command -v tmux >/dev/null 2>&1; then
+    tmux_ssh="$(tmux show-environment SSH_CONNECTION 2>/dev/null || true)"
+    case "$tmux_ssh" in
+      SSH_CONNECTION=*) return 0 ;;
+      -SSH_CONNECTION) return 1 ;;
+    esac
+  fi
+  [ -n "${SSH_CONNECTION:-}" ]
+}
+
+active_display() {
+  if [ -n "${TMUX:-}" ] && command -v tmux >/dev/null 2>&1; then
+    tmux_disp="$(tmux show-environment DISPLAY 2>/dev/null || true)"
+    case "$tmux_disp" in
+      DISPLAY=*) printf '%s' "${tmux_disp#DISPLAY=}"; return 0 ;;
+      -DISPLAY) return 0 ;;
+    esac
+  fi
+  printf '%s' "${DISPLAY:-}"
+}
+
+copy_via_socket() {
+  sock="/tmp/pbcopy-${USER:-$(id -un)}.sock"
+  [ -S "$sock" ] || return 1
+  if [ -x /usr/bin/nc.openbsd ]; then
+    /usr/bin/nc.openbsd -U -N -w 2 "$sock" 2>/dev/null
+    return $?
+  fi
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -c '
+import socket, sys
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.settimeout(2.0)
+s.connect(sys.argv[1])
+s.sendall(sys.stdin.buffer.read())
+s.shutdown(socket.SHUT_WR)
+while s.recv(4096):
+    pass
+s.close()
+' "$sock" 2>/dev/null
+    return $?
+  fi
+  return 1
+}
+
+copy_via_gui() {
+  if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v wl-copy >/dev/null 2>&1; then
+    wl-copy
+    return $?
+  fi
+  disp="$(active_display)"
+  if [ -n "$disp" ] && command -v xclip >/dev/null 2>&1; then
+    DISPLAY="$disp" xclip -in -selection clipboard
+    return $?
+  fi
+  return 1
+}
+
+if is_ssh_session; then
+  copy_via_socket && exit 0
+  copy_via_gui && exit 0
+else
+  copy_via_gui && exit 0
+  copy_via_socket && exit 0
+fi
+
+exit 1
