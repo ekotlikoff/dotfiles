@@ -5,6 +5,8 @@ HISTSIZE=10000
 SAVEHIST=10000
 
 unsetopt beep
+unsetopt flow_control
+[[ -t 0 ]] && stty -ixon 2>/dev/null
 setopt LOCAL_OPTIONS # allow functions to have local options
 setopt LOCAL_TRAPS # allow functions to have local traps
 setopt COMPLETE_IN_WORD
