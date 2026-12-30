@@ -1,3 +1,12 @@
 #!/bin/zsh
 
-TZ='UTC' date -Iseconds -r "$1"
+if [[ -z "$1" ]]; then
+  echo "usage: utcconvert <unix_epoch_seconds>" >&2
+  exit 1
+fi
+
+if [[ "$(uname -s)" == "Darwin" ]]; then
+  TZ='UTC' date -Iseconds -r "$1"
+else
+  TZ='UTC' date -Iseconds -d "@$1"
+fi
