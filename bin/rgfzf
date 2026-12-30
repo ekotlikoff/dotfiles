@@ -4,14 +4,26 @@
 # 1. Search for text in files using Ripgrep
 # 2. Interactively restart Ripgrep with reload action
 # 3. Open the file in Vim
+if [[ -n "${FZF_BLOCKED_DIRS_REGEX:-}" && "$PWD" =~ $FZF_BLOCKED_DIRS_REGEX ]]; then
+  echo "rgfzf: disabled at large root ($PWD); cd into a subdirectory first" >&2
+  exit 1
+fi
+
 RG_PREFIX="rg --column --line-number --no-heading --color=always --smart-case "
 INITIAL_QUERY="${*:-}"
+if command -v bat >/dev/null 2>&1; then
+  PREVIEW_CMD='bat --color=always --highlight-line {2} {1}'
+else
+  PREVIEW_CMD='nl -ba {1}'
+fi
+
 IFS=: read -ra selected < <(
   FZF_DEFAULT_COMMAND="$RG_PREFIX $(printf %q "$INITIAL_QUERY")" \
   fzf --ansi \
       --disabled --query "$INITIAL_QUERY" \
       --bind "change:reload:sleep 0.1; $RG_PREFIX {q} || true" \
       --delimiter : \
+      --preview "$PREVIEW_CMD" \
       --preview-window 'up,60%,border-bottom,+{2}+3/3,~3'
 )
-[ -n "${selected[0]}" ] && vim "${selected[0]}" "+${selected[1]}"
+[ -n "${selected[0]}" ] && vim -X "${selected[0]}" "+${selected[1]}"

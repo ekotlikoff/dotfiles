@@ -4,8 +4,8 @@ set -e
 
 local zet_dir="$HOME/zet/"
 local zet_skeleton="# \n\n\t#"
-local vim_cmd="vim --cmd 'cd $zet_dir'"
-local vim_new_zet_cmd="vim -c 'cd $zet_dir | startinsert!'"
+local vim_cmd="vim -X --cmd 'cd $zet_dir'"
+local vim_new_zet_cmd="vim -X -c 'cd $zet_dir | startinsert!'"
 
 local last_sync_f="$HOME/.last_zet_sync"
 local max_sync_delay_seconds=2600
@@ -101,12 +101,18 @@ function commit() {
 }
 
 function sync() {
-  # If we haven't ran this for >= max_sync_delay_seconds (or if this is the first time) then run git pull
-  if [[ ! -f "$last_sync_f" || $(find "$last_sync_f" -mtime +"${max_sync_delay_seconds}"s -print) ]]; then
-    git pull --quiet
+  # If we haven't synced for >= max_sync_delay_seconds (or first run), try git pull.
+  zmodload zsh/stat zsh/datetime
+  local -a mtime
+  if [[ -f "$last_sync_f" ]]; then
+    zstat -A mtime +mtime "$last_sync_f" 2>/dev/null || mtime=(0)
+  else
+    mtime=(0)
   fi
-
-  touch "$last_sync_f"
+  if [[ ! -f "$last_sync_f" ]] || (( EPOCHSECONDS - mtime[1] >= max_sync_delay_seconds )); then
+    git pull --quiet 2>/dev/null || true
+    touch "$last_sync_f"
+  fi
 }
 
 cd $zet_dir
@@ -130,7 +136,7 @@ if [[ $flag_new ]]; then
   fi
   echo "$zet_skeleton" > "$zet/README.md"
   zsh -c "$vim_new_zet_cmd $zet/README.md"
-  commit "$dir"
+  commit
 
 elif [[ $flag_list ]]; then
   local search_string="$@[-1]"
