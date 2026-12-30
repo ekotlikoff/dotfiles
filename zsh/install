@@ -16,6 +16,6 @@ if [ "${DOT_TYPE:-}" = "full" ]; then
   ensure_tool fzf fzf
   ensure_tool ripgrep rg
 else
-  command -v fzf >/dev/null 2>&1 || { echo '  Please install fzf manually before continuing'; exit 1; }
-  command -v rg >/dev/null 2>&1 || { echo '  Please install rg manually before continuing'; exit 1; }
+  command -v fzf >/dev/null 2>&1 || echo '  WARNING: fzf not found; install manually for fuzzy search' >&2
+  command -v rg >/dev/null 2>&1 || echo '  WARNING: rg (ripgrep) not found; install manually for ripgrep search' >&2
 fi

@@ -1,17 +1,25 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
-set -e
+set -u
 
-# Check for changes to this file before running (and closing applications)
+DOT="${DOT:-$HOME/.dotfiles}"
+
+# Check for changes to this file before running (and closing applications).
+# Hash only the digest (not $0's path string) so different invocation paths match.
 setDefaultsHashFile="$DOT/macos/.setdefaultshash"
-newChecksum=$(shasum $0)
-if [ -f "$setDefaultsHashFile" ] && [ "$newChecksum" = "$(cat $setDefaultsHashFile)" ]; then
+newChecksum="$(shasum "$0" | awk '{print $1}')"
+if [ -f "$setDefaultsHashFile" ] && [ "$newChecksum" = "$(awk '{print $1}' "$setDefaultsHashFile")" ]; then
   exit 0
 fi
 
+warn_fail() {
+  "$@" || echo "  WARNING: failed (may be SIP/TCC/MDM restricted): $*" >&2
+}
+
 # credit to https://pawelgrzybek.com/change-macos-user-preferences-via-command-line/ and https://github.com/mathiasbynens/dotfiles/blob/master/.macos
 
-osascript -e 'tell application "System Preferences" to quit'
+osascript -e 'tell application "System Settings" to quit' 2>/dev/null || true
+osascript -e 'tell application "System Preferences" to quit' 2>/dev/null || true
 
 # Ask for the administrator password upfront
 sudo -v -p '  password: '
@@ -21,8 +29,8 @@ while true; do sudo -n true; sleep 60; kill -0 "$$" || exit; done 2>/dev/null &
 
 #### General UI/UX
 
-# Disable the sound effects on boot
-sudo nvram SystemAudioVolume=" "
+# Disable the sound effects on boot (may be unsupported on Apple Silicon)
+warn_fail sudo nvram SystemAudioVolume=" "
 
 # Click in the scrollbar jumps to the spot that's clicked
 defaults write -globalDomain AppleScrollerPagingBehavior -bool true
@@ -45,26 +53,26 @@ defaults write NSGlobalDomain PMPrintingExpandedStateForPrint2 -bool true
 defaults write NSGlobalDomain NSDocumentSaveNewDocumentsToCloud -bool false
 
 # Automatically quit printer app once the print jobs complete
-sudo defaults write com.apple.print.PrintingPrefs "Quit When Finished" -bool true
+defaults write com.apple.print.PrintingPrefs "Quit When Finished" -bool true
 
 # Disable the “Are you sure you want to open this application?” dialog
-sudo defaults write com.apple.LaunchServices LSQuarantine -bool false
+defaults write com.apple.LaunchServices LSQuarantine -bool false
 
 # Remove duplicates in the “Open With” menu (also see `lscleanup` alias)
-/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -kill -r -domain local -domain system -domain user
+warn_fail /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -kill -r -domain local -domain system -domain user
 
 # Disable Resume system-wide (don't try to remember open windows in an app when you quit)
-sudo defaults write com.apple.systempreferences NSQuitAlwaysKeepsWindows -bool false
+defaults write com.apple.systempreferences NSQuitAlwaysKeepsWindows -bool false
 
 # Disable automatic termination of inactive apps
 defaults write NSGlobalDomain NSDisableAutomaticTermination -bool true
 
 # Reveal IP address, hostname, OS version, etc. when clicking the clock
 # in the login window
-sudo defaults write /Library/Preferences/com.apple.loginwindow AdminHostInfo HostName
+warn_fail sudo defaults write /Library/Preferences/com.apple.loginwindow AdminHostInfo HostName
 
-# Disable Notification Center and remove the menu bar icon
-launchctl unload -w /System/Library/LaunchAgents/com.apple.notificationcenterui.plist 2> /dev/null
+# Disable Notification Center and remove the menu bar icon (SIP-restricted on modern macOS)
+warn_fail launchctl unload -w /System/Library/LaunchAgents/com.apple.notificationcenterui.plist 2>/dev/null
 
 # Hot corners (shout out https://github.com/nickstenning/dotfiles/blob/master/dot/osx)
 # Possible values:
@@ -80,23 +88,23 @@ launchctl unload -w /System/Library/LaunchAgents/com.apple.notificationcenterui.
 # 12: Notification Center
 
 # Top left screen corner
-sudo defaults write com.apple.dock wvous-tl-corner -int 1
-sudo defaults write com.apple.dock wvous-tl-modifier -int 0
+defaults write com.apple.dock wvous-tl-corner -int 1
+defaults write com.apple.dock wvous-tl-modifier -int 0
 
 # Top right screen corner
-sudo defaults write com.apple.dock wvous-tr-corner -int 1
-sudo defaults write com.apple.dock wvous-tr-modifier -int 0
+defaults write com.apple.dock wvous-tr-corner -int 1
+defaults write com.apple.dock wvous-tr-modifier -int 0
 
 # Bottom left screen corner
-sudo defaults write com.apple.dock wvous-bl-corner -int 1
-sudo defaults write com.apple.dock wvous-bl-modifier -int 0
+defaults write com.apple.dock wvous-bl-corner -int 1
+defaults write com.apple.dock wvous-bl-modifier -int 0
 
 # Bottom right screen corner
-sudo defaults write com.apple.dock wvous-br-corner -int 1
-sudo defaults write com.apple.dock wvous-br-modifier -int 0
+defaults write com.apple.dock wvous-br-corner -int 1
+defaults write com.apple.dock wvous-br-modifier -int 0
 
 # Turn off reveal desktop by clicking wallpaper shortcut
-sudo defaults write com.apple.WindowManager EnableStandardClickToShowDesktop -int 0
+defaults write com.apple.WindowManager EnableStandardClickToShowDesktop -int 0
 
 #### Keyboard
 
@@ -120,7 +128,7 @@ defaults write -g NSAutomaticPeriodSubstitutionEnabled -bool false
 
 # Disable shortcut (double-fn) for enabling dictation
 # https://apple.stackexchange.com/questions/365048/disable-dictation-from-command-line
-sudo defaults write com.apple.HIToolbox AppleDictationAutoEnable -int 0
+defaults write com.apple.HIToolbox AppleDictationAutoEnable -int 0
 
 # Move Spotlight from Command + Space to Option + Space
 # https://superuser.com/questions/1211108/remove-osx-spotlight-keyboard-shortcut-from-command-line
@@ -149,17 +157,17 @@ defaults write NSGlobalDomain com.apple.swipescrolldirection -bool false
 #### Trackpad
 
 # Enable tap to click for this user and for the login screen
-sudo defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad Clicking -bool true
+defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad Clicking -bool true
 defaults -currentHost write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
 defaults write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
 
 # Turn off smart zoom to get rid of tap to click delay, particularly secondary click with two finger tap
-sudo defaults write com.apple.AppleMultitouchTrackpad TrackpadTwoFingerDoubleTapGesture -int 0
-sudo defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad TrackpadTwoFingerDoubleTapGesture -int 0
+defaults write com.apple.AppleMultitouchTrackpad TrackpadTwoFingerDoubleTapGesture -int 0
+defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad TrackpadTwoFingerDoubleTapGesture -int 0
 
 # Three finger drag
-sudo defaults write com.apple.AppleMultitouchTrackpad TrackpadThreeFingerDrag -bool true
-sudo defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad TrackpadThreeFingerDrag -bool true
+defaults write com.apple.AppleMultitouchTrackpad TrackpadThreeFingerDrag -bool true
+defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad TrackpadThreeFingerDrag -bool true
 
 # Disable press-and-hold for keys in favor of key repeat.
 defaults write -g ApplePressAndHoldEnabled -bool false
@@ -171,65 +179,63 @@ defaults write NSGlobalDomain KeyRepeat -int 2
 defaults write NSGlobalDomain InitialKeyRepeat -int 20
 
 # Reduce motion in favor of snappy animation-less movements.
-sudo defaults write com.apple.Accessibility ReduceMotionEnabled 1
+warn_fail defaults write com.apple.Accessibility ReduceMotionEnabled 1
 
 # Set the Finder prefs for showing a few different volumes on the Desktop.
-sudo defaults write com.apple.finder ShowExternalHardDrivesOnDesktop -bool true
-sudo defaults write com.apple.finder ShowRemovableMediaOnDesktop -bool true
-
-# Run the screensaver if we're in the bottom-left hot corner.
-sudo defaults write com.apple.dock wvous-bl-corner -int 5
-sudo defaults write com.apple.dock wvous-bl-modifier -int 0
+defaults write com.apple.finder ShowExternalHardDrivesOnDesktop -bool true
+defaults write com.apple.finder ShowRemovableMediaOnDesktop -bool true
 
 #### Energy saving
 
 # Set machine sleep to 5 minutes on battery
-sudo pmset -b sleep 5
+warn_fail sudo pmset -b sleep 5
 
-filesize=$(stat -f %z /private/var/vm/sleepimage || echo 0)
-if (( $filesize > 0 )); then
-	# Remove the sleep image file to save disk space
-	sudo rm /private/var/vm/sleepimage
-	# Create a zero-byte file instead…
-	sudo touch /private/var/vm/sleepimage
-	# …and make sure it can’t be rewritten
-	sudo chflags uchg /private/var/vm/sleepimage
+if [ -f /private/var/vm/sleepimage ]; then
+  filesize=$(stat -f %z /private/var/vm/sleepimage 2>/dev/null || echo 0)
+  if (( filesize > 0 )); then
+    # Remove the sleep image file to save disk space
+    warn_fail sudo rm /private/var/vm/sleepimage
+    # Create a zero-byte file instead…
+    warn_fail sudo touch /private/var/vm/sleepimage
+    # …and make sure it can’t be rewritten
+    warn_fail sudo chflags uchg /private/var/vm/sleepimage
+  fi
 fi
 
 #### Screen
 
 # Disable shadow in screenshots
-sudo defaults write com.apple.screencapture disable-shadow -bool true
+defaults write com.apple.screencapture disable-shadow -bool true
 
 # Enable subpixel font rendering on non-Apple LCDs
 # Reference: https://github.com/kevinSuttle/macOS-Defaults/issues/17#issuecomment-266633501
 defaults write NSGlobalDomain AppleFontSmoothing -int 1
 
 # Enable HiDPI display modes (requires restart)
-sudo defaults write /Library/Preferences/com.apple.windowserver DisplayResolutionEnabled -bool true
+warn_fail sudo defaults write /Library/Preferences/com.apple.windowserver DisplayResolutionEnabled -bool true
 
 #### Finder
 
 # Finder: allow quitting via ⌘ + Q; doing so will also hide desktop icons
-sudo defaults write com.apple.finder QuitMenuItem -bool true
+defaults write com.apple.finder QuitMenuItem -bool true
 
 # Disable window animations and Get Info animations
-sudo defaults write com.apple.finder DisableAllAnimations -bool true
+defaults write com.apple.finder DisableAllAnimations -bool true
 
 # Show path bar
-sudo defaults write com.apple.finder ShowPathbar -bool true
+defaults write com.apple.finder ShowPathbar -bool true
 
 # Display full POSIX path as Finder window title
-sudo defaults write com.apple.finder _FXShowPosixPathInTitle -bool true
+defaults write com.apple.finder _FXShowPosixPathInTitle -bool true
 
 # Keep folders on top when sorting by name
-sudo defaults write com.apple.finder _FXSortFoldersFirst -bool true
+defaults write com.apple.finder _FXSortFoldersFirst -bool true
 
 # When performing a search, search the current folder by default
-sudo defaults write com.apple.finder FXDefaultSearchScope -string "SCcf"
+defaults write com.apple.finder FXDefaultSearchScope -string "SCcf"
 
 # Disable the warning when changing a file extension
-sudo defaults write com.apple.finder FXEnableExtensionChangeWarning -bool false
+defaults write com.apple.finder FXEnableExtensionChangeWarning -bool false
 
 # Enable spring loading for directories
 defaults write NSGlobalDomain com.apple.springing.enabled -bool true
@@ -238,38 +244,38 @@ defaults write NSGlobalDomain com.apple.springing.enabled -bool true
 defaults write NSGlobalDomain com.apple.springing.delay -float 0
 
 # Avoid creating .DS_Store files on network or USB volumes
-sudo defaults write com.apple.desktopservices DSDontWriteNetworkStores -bool true
-sudo defaults write com.apple.desktopservices DSDontWriteUSBStores -bool true
+defaults write com.apple.desktopservices DSDontWriteNetworkStores -bool true
+defaults write com.apple.desktopservices DSDontWriteUSBStores -bool true
 
 # Enable snap-to-grid for icons on the desktop and in other icon views
-/usr/libexec/PlistBuddy -c "Set :DesktopViewSettings:IconViewSettings:arrangeBy grid" ~/Library/Preferences/com.apple.finder.plist
-/usr/libexec/PlistBuddy -c "Set :FK_StandardViewSettings:IconViewSettings:arrangeBy grid" ~/Library/Preferences/com.apple.finder.plist
-/usr/libexec/PlistBuddy -c "Set :StandardViewSettings:IconViewSettings:arrangeBy grid" ~/Library/Preferences/com.apple.finder.plist
+warn_fail /usr/libexec/PlistBuddy -c "Set :DesktopViewSettings:IconViewSettings:arrangeBy grid" ~/Library/Preferences/com.apple.finder.plist
+warn_fail /usr/libexec/PlistBuddy -c "Set :FK_StandardViewSettings:IconViewSettings:arrangeBy grid" ~/Library/Preferences/com.apple.finder.plist
+warn_fail /usr/libexec/PlistBuddy -c "Set :StandardViewSettings:IconViewSettings:arrangeBy grid" ~/Library/Preferences/com.apple.finder.plist
 
 # Increase grid spacing for icons on the desktop and in other icon views
-/usr/libexec/PlistBuddy -c "Set :DesktopViewSettings:IconViewSettings:gridSpacing 100" ~/Library/Preferences/com.apple.finder.plist
-/usr/libexec/PlistBuddy -c "Set :FK_StandardViewSettings:IconViewSettings:gridSpacing 100" ~/Library/Preferences/com.apple.finder.plist
-/usr/libexec/PlistBuddy -c "Set :StandardViewSettings:IconViewSettings:gridSpacing 100" ~/Library/Preferences/com.apple.finder.plist
+warn_fail /usr/libexec/PlistBuddy -c "Set :DesktopViewSettings:IconViewSettings:gridSpacing 100" ~/Library/Preferences/com.apple.finder.plist
+warn_fail /usr/libexec/PlistBuddy -c "Set :FK_StandardViewSettings:IconViewSettings:gridSpacing 100" ~/Library/Preferences/com.apple.finder.plist
+warn_fail /usr/libexec/PlistBuddy -c "Set :StandardViewSettings:IconViewSettings:gridSpacing 100" ~/Library/Preferences/com.apple.finder.plist
 
 # Use list view in all Finder windows by default
 # Four-letter codes for the other view modes: `icnv`, `clmv`, `glyv`
-sudo defaults write com.apple.finder FXPreferredViewStyle -string "Nlsv"
+defaults write com.apple.finder FXPreferredViewStyle -string "Nlsv"
 
 # Disable the warning before emptying the Trash
-sudo defaults write com.apple.finder WarnOnEmptyTrash -bool false
+defaults write com.apple.finder WarnOnEmptyTrash -bool false
 
 # Enable AirDrop over Ethernet and on unsupported Macs running Lion
-sudo defaults write com.apple.NetworkBrowser BrowseAllInterfaces -bool true
+defaults write com.apple.NetworkBrowser BrowseAllInterfaces -bool true
 
 # Show the ~/Library folder
 chflags nohidden ~/Library
 
 # Show the /Volumes folder
-sudo chflags nohidden /Volumes
+warn_fail sudo chflags nohidden /Volumes
 
 # Expand the following File Info panes:
 # “General”, “Open with”, and “Sharing & Permissions”
-sudo defaults write com.apple.finder FXInfoPanesExpanded -dict \
+defaults write com.apple.finder FXInfoPanesExpanded -dict \
 	General -bool true \
 	OpenWith -bool true \
 	Privileges -bool true
@@ -277,136 +283,135 @@ sudo defaults write com.apple.finder FXInfoPanesExpanded -dict \
 #### Dock, Dashboard, and hot corners
 
 # Set the icon size of Dock items to 36 pixels
-sudo defaults write com.apple.dock tilesize -int 36
+defaults write com.apple.dock tilesize -int 36
 
 # Change minimize/maximize window effect
-sudo defaults write com.apple.dock mineffect -string "scale"
+defaults write com.apple.dock mineffect -string "scale"
 
 # Minimize windows into their application’s icon
-sudo defaults write com.apple.dock minimize-to-application -bool true
+defaults write com.apple.dock minimize-to-application -bool true
 
 # Enable spring loading for all Dock items
-sudo defaults write com.apple.dock enable-spring-load-actions-on-all-items -bool true
+defaults write com.apple.dock enable-spring-load-actions-on-all-items -bool true
 
 # Wipe all (default) app icons from the Dock
 # This is only really useful when setting up a new Mac, or if you don’t use
 # the Dock to launch apps.
-sudo defaults write com.apple.dock persistent-apps -array
+defaults write com.apple.dock persistent-apps -array
 
 # Show only open applications in the Dock
-sudo defaults write com.apple.dock static-only -bool true
+defaults write com.apple.dock static-only -bool true
 
 # Don’t animate opening applications from the Dock
-sudo defaults write com.apple.dock launchanim -bool false
+defaults write com.apple.dock launchanim -bool false
 
 # Speed up Mission Control animations
-sudo defaults write com.apple.dock expose-animation-duration -float 0.1
+defaults write com.apple.dock expose-animation-duration -float 0.1
 
 # Don’t automatically rearrange Spaces based on most recent use
-sudo defaults write com.apple.dock mru-spaces -bool false
+defaults write com.apple.dock mru-spaces -bool false
 
 # Remove the auto-hiding Dock delay
-sudo defaults write com.apple.dock autohide-delay -float 0
+defaults write com.apple.dock autohide-delay -float 0
 # Remove the animation when hiding/showing the Dock
-sudo defaults write com.apple.dock autohide-time-modifier -float 0
+defaults write com.apple.dock autohide-time-modifier -float 0
 
 # Automatically hide and show the Dock
-sudo defaults write com.apple.dock autohide -bool true
+defaults write com.apple.dock autohide -bool true
 
 # Make Dock icons of hidden applications translucent
-sudo defaults write com.apple.dock showhidden -bool true
+defaults write com.apple.dock showhidden -bool true
 
 # Don’t show recent applications in Dock
-sudo defaults write com.apple.dock show-recents -bool false
+defaults write com.apple.dock show-recents -bool false
 
-#### Safari & WebKit
+#### Safari & WebKit (may require Full Disk Access for terminal app)
 
 # Privacy: don’t send search queries to Apple
-sudo defaults write com.apple.Safari UniversalSearchEnabled -bool false
-sudo defaults write com.apple.Safari SuppressSearchSuggestions -bool true
+warn_fail defaults write com.apple.Safari UniversalSearchEnabled -bool false
+warn_fail defaults write com.apple.Safari SuppressSearchSuggestions -bool true
 
 # Press Tab to highlight each item on a web page
-sudo defaults write com.apple.Safari WebKitTabToLinksPreferenceKey -bool true
-sudo defaults write com.apple.Safari com.apple.Safari.ContentPageGroupIdentifier.WebKit2TabsToLinks -bool true
+warn_fail defaults write com.apple.Safari WebKitTabToLinksPreferenceKey -bool true
+warn_fail defaults write com.apple.Safari com.apple.Safari.ContentPageGroupIdentifier.WebKit2TabsToLinks -bool true
 
 # Show the full URL in the address bar (note: this still hides the scheme)
-sudo defaults write com.apple.Safari ShowFullURLInSmartSearchField -bool true
+warn_fail defaults write com.apple.Safari ShowFullURLInSmartSearchField -bool true
 
 # Set Safari’s home page to `about:blank` for faster loading
 # Is this causing strange and super slow queueing with new tabs?
-sudo defaults write com.apple.Safari HomePage -string "about:blank"
+warn_fail defaults write com.apple.Safari HomePage -string "about:blank"
 
 # Prevent Safari from opening ‘safe’ files automatically after downloading
-sudo defaults write com.apple.Safari AutoOpenSafeDownloads -bool false
+warn_fail defaults write com.apple.Safari AutoOpenSafeDownloads -bool false
 
 # Hide Safari’s bookmarks bar by default
-sudo defaults write com.apple.Safari ShowFavoritesBar -bool false
+warn_fail defaults write com.apple.Safari ShowFavoritesBar -bool false
 
 # Hide Safari’s sidebar in Top Sites
-sudo defaults write com.apple.Safari ShowSidebarInTopSites -bool false
+warn_fail defaults write com.apple.Safari ShowSidebarInTopSites -bool false
 
 # Disable Safari’s thumbnail cache for History and Top Sites
-sudo defaults write com.apple.Safari DebugSnapshotsUpdatePolicy -int 2
+warn_fail defaults write com.apple.Safari DebugSnapshotsUpdatePolicy -int 2
 
 # Enable Safari’s debug menu
-sudo defaults write com.apple.Safari IncludeInternalDebugMenu -bool true
+warn_fail defaults write com.apple.Safari IncludeInternalDebugMenu -bool true
 
 # Make Safari’s search banners default to Contains instead of Starts With
-sudo defaults write com.apple.Safari FindOnPageMatchesWordStartsOnly -bool false
+warn_fail defaults write com.apple.Safari FindOnPageMatchesWordStartsOnly -bool false
 
 # Remove useless icons from Safari’s bookmarks bar
-sudo defaults write com.apple.Safari ProxiesInBookmarksBar "()"
+warn_fail defaults write com.apple.Safari ProxiesInBookmarksBar "()"
 
 # Enable the Develop menu and the Web Inspector in Safari
-sudo defaults write com.apple.Safari IncludeDevelopMenu -bool true
-sudo defaults write com.apple.Safari WebKitDeveloperExtrasEnabledPreferenceKey -bool true
-sudo defaults write com.apple.Safari com.apple.Safari.ContentPageGroupIdentifier.WebKit2DeveloperExtrasEnabled -bool true
+warn_fail defaults write com.apple.Safari IncludeDevelopMenu -bool true
+warn_fail defaults write com.apple.Safari WebKitDeveloperExtrasEnabledPreferenceKey -bool true
+warn_fail defaults write com.apple.Safari com.apple.Safari.ContentPageGroupIdentifier.WebKit2DeveloperExtrasEnabled -bool true
 
 # Add a context menu item for showing the Web Inspector in web views
 defaults write NSGlobalDomain WebKitDeveloperExtras -bool true
 
 # Enable AutoFill
-sudo defaults write com.apple.Safari AutoFillFromAddressBook -bool true
-sudo defaults write com.apple.Safari AutoFillPasswords -bool true
-sudo defaults write com.apple.Safari AutoFillCreditCardData -bool true
-sudo defaults write com.apple.Safari AutoFillMiscellaneousForms -bool true
+warn_fail defaults write com.apple.Safari AutoFillFromAddressBook -bool true
+warn_fail defaults write com.apple.Safari AutoFillPasswords -bool true
+warn_fail defaults write com.apple.Safari AutoFillCreditCardData -bool true
+warn_fail defaults write com.apple.Safari AutoFillMiscellaneousForms -bool true
 
 # Block pop-up windows
-sudo defaults write com.apple.Safari WebKitJavaScriptCanOpenWindowsAutomatically -bool false
-sudo defaults write com.apple.Safari com.apple.Safari.ContentPageGroupIdentifier.WebKit2JavaScriptCanOpenWindowsAutomatically -bool false
+warn_fail defaults write com.apple.Safari WebKitJavaScriptCanOpenWindowsAutomatically -bool false
+warn_fail defaults write com.apple.Safari com.apple.Safari.ContentPageGroupIdentifier.WebKit2JavaScriptCanOpenWindowsAutomatically -bool false
 
 # Enable “Do Not Track”
-sudo defaults write com.apple.Safari SendDoNotTrackHTTPHeader -bool true
+warn_fail defaults write com.apple.Safari SendDoNotTrackHTTPHeader -bool true
 
 # Update extensions automatically
-sudo defaults write com.apple.Safari InstallExtensionUpdatesAutomatically -bool true
+warn_fail defaults write com.apple.Safari InstallExtensionUpdatesAutomatically -bool true
 
-#### Mail
+#### Mail (may require Full Disk Access for terminal app)
 
 # Disable send and reply animations in Mail.app
-sudo defaults write com.apple.mail DisableReplyAnimations -bool true
-sudo defaults write com.apple.mail DisableSendAnimations -bool true
+warn_fail defaults write com.apple.mail DisableReplyAnimations -bool true
+warn_fail defaults write com.apple.mail DisableSendAnimations -bool true
 
 # Copy email addresses as `foo@example.com` instead of `Foo Bar <foo@example.com>` in Mail.app
-sudo defaults write com.apple.mail AddressesIncludeNameOnPasteboard -bool false
+warn_fail defaults write com.apple.mail AddressesIncludeNameOnPasteboard -bool false
 
 # Display emails in threaded mode, sorted by date (oldest at the top)
-sudo defaults write com.apple.mail DraftsViewerAttributes -dict-add "DisplayInThreadedMode" -string "yes"
-sudo defaults write com.apple.mail DraftsViewerAttributes -dict-add "SortedDescending" -string "yes"
-sudo defaults write com.apple.mail DraftsViewerAttributes -dict-add "SortOrder" -string "received-date"
+warn_fail defaults write com.apple.mail DraftsViewerAttributes -dict-add "DisplayInThreadedMode" -string "yes"
+warn_fail defaults write com.apple.mail DraftsViewerAttributes -dict-add "SortedDescending" -string "yes"
 
 # Disable inline attachments (just show the icons)
-sudo defaults write com.apple.mail DisableInlineAttachmentViewing -bool true
+warn_fail defaults write com.apple.mail DisableInlineAttachmentViewing -bool true
 
 # Disable automatic spell checking
-sudo defaults write com.apple.mail SpellCheckingBehavior -string "NoSpellCheckingEnabled"
+warn_fail defaults write com.apple.mail SpellCheckingBehavior -string "NoSpellCheckingEnabled"
 
 #### Spotlight
 
 # Use `sudo mdutil -i off "/Volumes/foo"` to stop indexing any volume.
 
 # Change indexing order and disable some search results
-sudo defaults write com.apple.spotlight orderedItems -array \
+defaults write com.apple.spotlight orderedItems -array \
 	'{"enabled" = 1;"name" = "APPLICATIONS";}' \
 	'{"enabled" = 1;"name" = "SYSTEM_PREFS";}' \
 	'{"enabled" = 1;"name" = "DIRECTORIES";}' \
@@ -432,86 +437,86 @@ sudo defaults write com.apple.spotlight orderedItems -array \
 # Load new settings before rebuilding the index
 killall mds > /dev/null 2>&1 || :
 # Make sure indexing is enabled for the main volume
-sudo mdutil -i on / > /dev/null
+warn_fail sudo mdutil -i on / > /dev/null
 # Rebuild the index from scratch
-sudo mdutil -E / > /dev/null
+warn_fail sudo mdutil -E / > /dev/null
 
 #### Terminal & iTerm 2
 
 # Disable the annoying line marks
-sudo defaults write com.apple.Terminal ShowLineMarks -int 0
+defaults write com.apple.Terminal ShowLineMarks -int 0
 
 #### Time Machine
 
 # Prevent Time Machine from prompting to use new hard drives as backup volume
-sudo defaults write com.apple.TimeMachine DoNotOfferNewDisksForBackup -bool true
+defaults write com.apple.TimeMachine DoNotOfferNewDisksForBackup -bool true
 
 #### Activity Monitor
 
 # Show the main window when launching Activity Monitor
-sudo defaults write com.apple.ActivityMonitor OpenMainWindow -bool true
+defaults write com.apple.ActivityMonitor OpenMainWindow -bool true
 
 # Visualize CPU usage in the Activity Monitor Dock icon
-sudo defaults write com.apple.ActivityMonitor IconType -int 5
+defaults write com.apple.ActivityMonitor IconType -int 5
 
 # Show all processes in Activity Monitor
-sudo defaults write com.apple.ActivityMonitor ShowCategory -int 0
+defaults write com.apple.ActivityMonitor ShowCategory -int 0
 
 # Sort Activity Monitor results by CPU usage
-sudo defaults write com.apple.ActivityMonitor SortColumn -string "CPUUsage"
-sudo defaults write com.apple.ActivityMonitor SortDirection -int 0
+defaults write com.apple.ActivityMonitor SortColumn -string "CPUUsage"
+defaults write com.apple.ActivityMonitor SortDirection -int 0
 
 #### Address Book, Dashboard, iCal, TextEdit, and Disk Utility
 
 # Enable the debug menu in Address Book
-sudo defaults write com.apple.addressbook ABShowDebugMenu -bool true
+warn_fail defaults write com.apple.addressbook ABShowDebugMenu -bool true
 
 # Enable Dashboard dev mode (allows keeping widgets on the desktop)
-sudo defaults write com.apple.dashboard devmode -bool true
+defaults write com.apple.dashboard devmode -bool true
 
 # Enable the debug menu in iCal (pre-10.8)
-sudo defaults write com.apple.iCal IncludeDebugMenu -bool true
+defaults write com.apple.iCal IncludeDebugMenu -bool true
 # Use plain text mode for new TextEdit documents
-sudo defaults write com.apple.TextEdit RichText -int 0
+defaults write com.apple.TextEdit RichText -int 0
 # Open and save files as UTF-8 in TextEdit
-sudo defaults write com.apple.TextEdit PlainTextEncoding -int 4
-sudo defaults write com.apple.TextEdit PlainTextEncodingForWrite -int 4
+defaults write com.apple.TextEdit PlainTextEncoding -int 4
+defaults write com.apple.TextEdit PlainTextEncodingForWrite -int 4
 
 # Enable the debug menu in Disk Utility
-sudo defaults write com.apple.DiskUtility DUDebugMenuEnabled -bool true
-sudo defaults write com.apple.DiskUtility advanced-image-options -bool true
+defaults write com.apple.DiskUtility DUDebugMenuEnabled -bool true
+defaults write com.apple.DiskUtility advanced-image-options -bool true
 
 # Auto-play videos when opened with QuickTime Player
-sudo defaults write com.apple.QuickTimePlayerX MGPlayMovieOnOpen -bool true
+defaults write com.apple.QuickTimePlayerX MGPlayMovieOnOpen -bool true
 
 #### Mac App Store
 
 # Enable the WebKit Developer Tools in the Mac App Store
-sudo defaults write com.apple.appstore WebKitDeveloperExtras -bool true
+defaults write com.apple.appstore WebKitDeveloperExtras -bool true
 
 # Enable Debug Menu in the Mac App Store
-sudo defaults write com.apple.appstore ShowDebugMenu -bool true
+defaults write com.apple.appstore ShowDebugMenu -bool true
 
 # Enable the automatic update check
-sudo defaults write com.apple.SoftwareUpdate AutomaticCheckEnabled -bool true
+warn_fail defaults write com.apple.SoftwareUpdate AutomaticCheckEnabled -bool true
 
 # Check for software updates daily, not just once per week
-sudo defaults write com.apple.SoftwareUpdate ScheduleFrequency -int 1
+warn_fail defaults write com.apple.SoftwareUpdate ScheduleFrequency -int 1
 
 # Download newly available updates in background
-sudo defaults write com.apple.SoftwareUpdate AutomaticDownload -int 1
+warn_fail defaults write com.apple.SoftwareUpdate AutomaticDownload -int 1
 
 # Install System data files & security updates
-sudo defaults write com.apple.SoftwareUpdate CriticalUpdateInstall -int 1
+warn_fail defaults write com.apple.SoftwareUpdate CriticalUpdateInstall -int 1
 
 # Automatically download apps purchased on other Macs
-sudo defaults write com.apple.SoftwareUpdate ConfigDataInstall -int 1
+warn_fail defaults write com.apple.SoftwareUpdate ConfigDataInstall -int 1
 
 # Turn on app auto-update
-sudo defaults write com.apple.commerce AutoUpdate -bool true
+warn_fail defaults write com.apple.commerce AutoUpdate -bool true
 
 # Allow the App Store to reboot machine on macOS updates
-sudo defaults write com.apple.commerce AutoUpdateRestartRequired -bool true
+warn_fail defaults write com.apple.commerce AutoUpdateRestartRequired -bool true
 
 #### Photos
 
@@ -521,7 +526,7 @@ defaults -currentHost write com.apple.ImageCapture disableHotPlug -bool true
 #### Messages
 
 # Disable automatic emoji substitution (i.e. use plain text smileys)
-sudo defaults write com.apple.messageshelper.MessageController SOInputLineSettings -dict-add "automaticEmojiSubstitutionEnablediMessage" -bool false
+warn_fail defaults write com.apple.messageshelper.MessageController SOInputLineSettings -dict-add "automaticEmojiSubstitutionEnablediMessage" -bool false
 
 #### Google Chrome & Google Chrome Canary
 
@@ -560,5 +565,5 @@ for app in "Activity Monitor" \
   killall "${app}" &> /dev/null || :
 done
 
-echo "$newChecksum" > $setDefaultsHashFile
+echo "$newChecksum" > "$setDefaultsHashFile"
 echo "  finished setting defaults, these changes require a restart to take effect"

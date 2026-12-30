@@ -2,17 +2,26 @@
 # ---------
 #
 # Taken from fzf/shell/key-bindings.zsh and modified slightly (removed unwanted bindings and altered keys)
-if ! command -v fzf >/dev/null 2>&1; then
-  return
+local _fzf_prefix=""
+if [[ -d "/opt/homebrew/opt/fzf" ]]; then
+  _fzf_prefix="/opt/homebrew/opt/fzf"
+elif [[ -d "/usr/local/opt/fzf" ]]; then
+  _fzf_prefix="/usr/local/opt/fzf"
 fi
 
-if [[ ! "$PATH" == */usr/local/opt/fzf/bin* ]]; then
-  export PATH="${PATH:+${PATH}:}/usr/local/opt/fzf/bin"
+if [[ -n "$_fzf_prefix" && ":$PATH:" != *":${_fzf_prefix}/bin:"* ]]; then
+  export PATH="${PATH:+${PATH}:}${_fzf_prefix}/bin"
+fi
+
+if ! command -v fzf >/dev/null 2>&1; then
+  unset _fzf_prefix
+  return
 fi
 
 # Auto-completion
 # ---------------
-[[ $- == *i* ]] && source "/usr/local/opt/fzf/shell/completion.zsh" 2> /dev/null
+[[ $- == *i* && -n "$_fzf_prefix" ]] && source "${_fzf_prefix}/shell/completion.zsh" 2> /dev/null
+unset _fzf_prefix
 
 # Key bindings
 # ------------
