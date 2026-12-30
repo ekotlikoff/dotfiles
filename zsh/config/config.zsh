@@ -10,6 +10,7 @@ unsetopt flow_control
 setopt LOCAL_OPTIONS # allow functions to have local options
 setopt LOCAL_TRAPS # allow functions to have local traps
 setopt COMPLETE_IN_WORD
+setopt INTERACTIVE_COMMENTS
 setopt PROMPT_SUBST
 
 setopt SHARE_HISTORY # share history between zsh sessions
