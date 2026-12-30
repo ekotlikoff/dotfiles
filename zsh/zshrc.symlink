@@ -16,15 +16,13 @@ then
   source ~/.localrc
 fi
 
-# all of our zsh files (not including anything in */plugin/*)
+# Topic zsh files (bounded depth so we never walk plugin/Vim submodules)
 typeset -U config_files corp_config_files
-config_files=($DOT/**/*.zsh(N))
-config_files=(${config_files:#*/plugin/*})
+config_files=($DOT/*/*.zsh(N) $DOT/*/config/*.zsh(N))
 
 corp_config_files=()
 if [[ "$DOT_TYPE" == "corp" && -d "$CORPDOT" ]]; then
-  corp_config_files=($CORPDOT/**/*.zsh(N))
-  corp_config_files=(${corp_config_files:#*/plugin/*})
+  corp_config_files=($CORPDOT/*/*.zsh(N) $CORPDOT/*/config/*.zsh(N))
 fi
 
 # 1. Load path and fpath files first (before compinit)
@@ -39,10 +37,11 @@ done
 autoload -Uz compinit
 () {
   setopt local_options extended_glob
-  if [[ ! -f ~/.zcompdump || -n ~/.zcompdump(#qN.mh+24) ]]; then
-    compinit
-  else
+  local -a fresh=(~/.zcompdump(#qN.mh-24))
+  if (( ${#fresh} )); then
     compinit -C
+  else
+    compinit
   fi
 }
 
