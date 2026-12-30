@@ -21,7 +21,7 @@ set scrolloff=10 " Guaranteed context lines
 set history=200 " Keep 200 lines of command line history
 set showcmd " Display incomplete commands
 set ttimeout " Time out for key codes
-set ttimeoutlen=100 " Wait up to 100ms after Esc for special key
+set ttimeoutlen=10 " Wait up to 10ms after Esc for special key
 set display=truncate " Show @@@ in the last line if it is truncated.
 set backspace=indent,eol,start
 set noswapfile
@@ -44,13 +44,15 @@ set wildmenu
 " Mappings (only a few of these to make working on remote hosts with default
 " configs easier)
 nmap ; :
-map Y y$ " make Y consistent with D and C (yank til end)
+" Make Y consistent with D and C (yank til end of line)
+nnoremap Y y$
 
 " Quickly execute throwaway macro.
 nnoremap Q @q
 
 " Load base template file per extension
 augroup templates
+  autocmd!
   autocmd BufNewFile *.sh 0r ~/.vim/templates/skeleton.sh | normal G
   autocmd BufNewFile *.py 0r ~/.vim/templates/skeleton.py | normal G
 augroup END
