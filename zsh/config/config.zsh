@@ -16,7 +16,3 @@ setopt PROMPT_SUBST
 setopt SHARE_HISTORY # share history between zsh sessions
 setopt APPEND_HISTORY
 setopt HIST_IGNORE_ALL_DUPS  # don't record dupes in history
-
-# don't expand aliases _before_ completion has finished
-#    like: git comm-[tab]
-setopt complete_aliases
