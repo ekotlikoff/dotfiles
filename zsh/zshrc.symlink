@@ -33,8 +33,15 @@ do
   source $file
 done
 
-autoload -U compinit
-compinit
+autoload -Uz compinit
+() {
+  setopt local_options extended_glob
+  if [[ ! -f ~/.zcompdump || -n ~/.zcompdump(#qN.mh+24) ]]; then
+    compinit
+  else
+    compinit -C
+  fi
+}
 
 # load everything but the path and completion files
 for file in ${${config_files:#*/path.zsh}:#*/completion.zsh} ${${corp_config_files:#*/path.zsh}:#*/completion.zsh}

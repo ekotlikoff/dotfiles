@@ -3,7 +3,7 @@
         path = ~/.gitconfig.local
 [core]
         excludesfile = ~/.gitignore
-        editor = vim
+        editor = vim -X
 [alias]
         a = add
         d = diff
@@ -29,7 +29,5 @@
         # See `git help config` (search for push.default)
         # for more information on different options of the below setting.
         default = simple
-[credential]
-	helper = osxkeychain
 [init]
         defaultBranch = main

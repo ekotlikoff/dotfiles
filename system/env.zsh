@@ -1,2 +1,2 @@
-export VISUAL='vim'
+export VISUAL='vim -X'
 export EDITOR="$VISUAL"
